@@ -2,13 +2,15 @@
 import {
   Box3,
   type Color,
-  MeshStandardMaterial,
+  Mesh,
+  MeshLambertMaterial,
   NeutralToneMapping,
+  type Object3D,
   PCFShadowMap,
   PerspectiveCamera,
   Raycaster,
   Scene,
-  type Texture,
+  Texture,
   Timer,
   Vector2,
   Vector3,
@@ -17,8 +19,8 @@ import {
 import { House, HOUSES, NEIGHBOURS } from "./house";
 import { Inside } from "./inside";
 import { C, label } from "./kit";
-import { Sky } from "./sky";
-import { Bike, furniture, type Gate, gate, LANE_BACK, LANE_FRONT, type Relight, road, skyline } from "./street";
+import { hoursTo, Sky } from "./sky";
+import { Bike, furniture, type Gate, gate, LANE_BACK, LANE_FRONT, type Relight, road, skyline, UNMIRRORED } from "./street";
 
 /** A framing: what to look at, from where, and how much of it must fit. */
 export interface Shot {
@@ -32,6 +34,11 @@ export interface Shot {
 
 const FOV = 30;
 const HOLLOW = "maple";
+/** Where the road begins, just off the kerb. */
+const KERB = 2.4;
+/** Frames that decide together whether the machine keeps up. */
+const SAMPLE = 45;
+const corner = new Vector3();
 
 export class World {
   readonly houses: House[] = [];
@@ -52,16 +59,19 @@ export class World {
   private readonly sky: Sky;
   private readonly inside: Inside;
   private readonly bikes: { bike: Bike; speed: number }[] = [];
-  private readonly wetRoad: Relight<[haze: Color]>;
+  private readonly wetRoad: Relight<[haze: Color, seen: boolean]>;
   private readonly fittings: Relight<[open: number]>;
   private readonly city: Relight;
   private readonly timer = new Timer();
   private readonly leaning = new Vector2();
   private hour = 18.3;
   private opened = 0;
-  private shadowHour = -9;
+  /** Where the sun and the door were when the shadows were last drawn. */
+  private readonly shaded = { sun: Infinity, door: 0 };
+  private width = 0;
+  private height = 0;
   private pixelRatio: number;
-  private slow = 0;
+  private readonly pace = { frames: 0, time: 0, before: 0, settled: false };
   private seconds = 0;
 
   constructor(
@@ -78,11 +88,12 @@ export class World {
     this.renderer.shadowMap.autoUpdate = false;
     this.pixelRatio = Math.min(devicePixelRatio, small ? 1.6 : 1.75);
 
-    const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+    const paint = new MeshLambertMaterial({ vertexColors: true });
     this.sky = new Sky(this.scene, small ? 1536 : 3072);
     this.sky.sun.target.position.set(4, 0, 0);
     this.city = skyline(this.scene);
-    this.wetRoad = road(this.scene, small ? 0.6 : 0.5);
+    this.camera.layers.enable(UNMIRRORED);
+    this.wetRoad = road(this.scene, this.camera, small ? 0.6 : 0.5);
     this.fittings = furniture(this.scene, paint);
     this.gate = gate(this.scene, paint);
 
@@ -97,6 +108,7 @@ export class World {
     for (const n of this.neighbours) this.scene.add(n.group);
     this.open = this.houses.find((h) => h.spec.slug === HOLLOW)!;
     this.inside = new Inside(this.open.spec.w, screen);
+    this.inside.group.traverse((part) => part.layers.set(UNMIRRORED));
     this.open.group.add(this.inside.group);
 
     const address = label("maple-kcode.agentbox.io.vn", { w: 5.4, h: 0.86, ink: "#fff", bg: C.enamel, line: "#fff", size: 0.42 });
@@ -120,18 +132,50 @@ export class World {
     }
   }
 
-  /** Uploads textures and compiles the shaders without blocking the page. */
-  async ready() {
-    this.resize();
+  /** Hands everything to the graphics chip before the scene shows, or scrolling would stop at each new sight. */
+  async ready(destinations: readonly string[]) {
     this.step(0);
     await this.renderer.compileAsync(this.scene, this.camera);
+    const maps = new Set<Texture>(destinations.map((d) => this.gate.name(d)));
+    this.gate.name(destinations[0]!);
+    const parts: { part: Object3D; visible: boolean }[] = [];
+    this.scene.traverse((part) => {
+      parts.push({ part, visible: part.visible });
+      const map: unknown = part instanceof Mesh && part.material.map;
+      if (map instanceof Texture) maps.add(map);
+    });
+    let n = 0;
+    for (const map of maps) {
+      this.renderer.initTexture(map);
+      if (++n % 8 === 0) await new Promise(requestAnimationFrame);
+    }
+    for (const { part } of parts) {
+      part.visible = true;
+      part.frustumCulled = false;
+    }
+    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.render(this.scene, this.camera);
+    for (const { part, visible } of parts) {
+      part.visible = visible;
+      part.frustumCulled = true;
+    }
+    // That picture has shadows of things out of place.
+    this.shaded.sun = Infinity;
   }
 
+  get wide() {
+    return this.width > this.height;
+  }
+
+  /** Fits the picture to the canvas. Changing its size is slow, so it only happens when it has to. */
   resize() {
-    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const { clientWidth, clientHeight } = this.canvas;
+    if (clientWidth === this.width && clientHeight === this.height && this.renderer.getPixelRatio() === this.pixelRatio) return;
+    this.width = clientWidth;
+    this.height = clientHeight;
     this.renderer.setPixelRatio(this.pixelRatio);
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
+    this.renderer.setSize(clientWidth, clientHeight, false);
+    this.camera.aspect = clientWidth / clientHeight;
   }
 
   shoot(shot: Shot) {
@@ -150,15 +194,24 @@ export class World {
     camera.position.x += this.leaning.x * far * 0.035;
     camera.position.y = Math.max(0.9, camera.position.y - this.leaning.y * far * 0.018);
     camera.lookAt(this.look);
-    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const { width: w, height: h } = this;
     camera.setViewOffset(w, h, -this.shift.x * w, this.shift.y * h, w, h);
+    camera.updateMatrixWorld();
+  }
+
+  /** Whether any of the road is in the picture; up in the house it is not. */
+  private roadInView() {
+    const reach = this.fit.x / 2;
+    return [-reach, 0, reach].some((dx) => corner.set(this.look.x + dx, 0, KERB).project(this.camera).y > -1.05);
   }
 
   private step(dt: number) {
     const { want, sky } = this;
     const ease = this.calm ? 1 : Math.min(1, dt * 5);
-    this.hour += (want.hour - this.hour) * ease;
-    if (Math.abs(want.hour - this.hour) < 0.01) this.hour = want.hour;
+    const ahead = hoursTo(this.hour, want.hour);
+    this.hour += Math.abs(ahead) < 0.01 ? ahead : ahead * ease;
+    if (this.hour > 30) this.hour -= 24;
+    else if (this.hour < 6) this.hour += 24;
     this.opened += (want.open - this.opened) * ease;
     if (Math.abs(want.open - this.opened) < 0.0015) this.opened = want.open;
 
@@ -167,7 +220,8 @@ export class World {
     const { night } = sky;
     for (const h of this.houses) h.update(night, this.calm ? 1 : dt);
     for (const h of this.neighbours) h.update(night, 1);
-    this.wetRoad(night, sky.low);
+    this.aim(dt);
+    this.wetRoad(night, sky.low, this.roadInView());
     this.fittings(night, this.opened);
     this.city(night);
     this.inside.update(want.level, this.calm ? 1 : dt);
@@ -182,28 +236,55 @@ export class World {
       position.y = Math.abs(Math.sin(position.x * 2.3)) * 0.018;
       bike.light(night);
     }
-    if (Math.abs(this.hour - this.shadowHour) > 0.12 || (this.opened !== want.open && this.opened > 0)) {
-      this.shadowHour = this.hour;
+    // The moon stands still, so at night only the opening house moves a shadow.
+    const { shaded } = this;
+    const swing = Math.abs(this.opened - shaded.door);
+    if (Math.abs(sky.sun.position.x - shaded.sun) > 0.7 || swing > 0.08 || (swing > 0 && this.opened === want.open)) {
+      shaded.sun = sky.sun.position.x;
+      shaded.door = this.opened;
       this.renderer.shadowMap.needsUpdate = true;
     }
-    this.aim(dt);
   }
 
-  /** Draws one frame. Returns false once the machine has shown it cannot keep up. */
-  frame() {
-    this.timer.update();
+  /**
+   * Draws one frame for the time `now`. Returns false once the machine has shown it cannot keep up.
+   * `timed` frames count towards that; frames the page spaces out on purpose do not.
+   */
+  frame(now: number, timed = true) {
+    this.timer.update(now);
     const spent = this.timer.getDelta();
     const dt = Math.min(spent, 0.05);
     this.seconds += this.calm ? 0 : dt;
     this.step(this.calm ? 0.05 : dt);
     this.renderer.render(this.scene, this.camera);
     // Long gaps are hidden tabs, not slow frames.
-    if (spent > 0.022 && spent < 1) this.slow += 1;
-    else this.slow = Math.max(0, this.slow - 1.5);
-    if (this.slow < 40) return true;
-    this.slow = 0;
-    if (this.pixelRatio <= 0.8) return spent < 0.12;
-    this.pixelRatio = Math.max(0.8, this.pixelRatio * 0.78);
+    return !timed || spent > 1 || this.keepUp(spent);
+  }
+
+  /** Lowers the resolution when frames come late, and takes that back if they come no sooner. */
+  private keepUp(spent: number) {
+    const { pace } = this;
+    if (pace.settled) return true;
+    pace.time += spent;
+    if (++pace.frames < SAMPLE) return true;
+    const mean = pace.time / pace.frames;
+    pace.frames = pace.time = 0;
+    const { before } = pace;
+    pace.before = 0;
+    if (before > 0 && mean > before * 0.9) {
+      // The browser hands out fewer frames, as phones do to save power: a blurry picture would not help.
+      pace.settled = true;
+      this.pixelRatio /= 0.78;
+      this.resize();
+      return mean < 0.12;
+    }
+    if (mean < 0.0215) return true;
+    if (this.pixelRatio < 0.9) {
+      pace.settled = true;
+      return mean < 0.12;
+    }
+    pace.before = mean;
+    this.pixelRatio *= 0.78;
     this.resize();
     return true;
   }
@@ -234,7 +315,7 @@ export class World {
   /** Where a house's sign is, in canvas pixels. */
   signOf(house: House) {
     const p = new Vector3(house.x, 3.5, 0.5).project(this.camera);
-    return { x: ((p.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - p.y) / 2) * this.canvas.clientHeight };
+    return { x: ((p.x + 1) / 2) * this.width, y: ((1 - p.y) / 2) * this.height };
   }
 
   dispose() {

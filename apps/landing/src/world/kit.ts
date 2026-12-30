@@ -6,13 +6,17 @@ import {
   CanvasTexture,
   Color,
   CylinderGeometry,
+  DataTexture,
   Euler,
   IcosahedronGeometry,
+  LinearFilter,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
   Quaternion,
+  RedFormat,
+  RepeatWrapping,
   SRGBColorSpace,
   Vector3,
 } from "three";
@@ -221,6 +225,22 @@ export function label(text: string, style: LabelStyle) {
   );
   return mesh;
 }
+
+/** Random dots for `NOISE`: reading them costs a phone far less than computing them for every pixel. */
+let dots: DataTexture | undefined;
+export function noiseTexture() {
+  if (dots) return dots;
+  const random = dice(61);
+  dots = new DataTexture(Uint8Array.from({ length: 256 * 256 }, () => random() * 256), 256, 256, RedFormat);
+  dots.wrapS = dots.wrapT = RepeatWrapping;
+  dots.minFilter = dots.magFilter = LinearFilter;
+  dots.needsUpdate = true;
+  return dots;
+}
+/** Smooth noise from 0 to 1, for shaders that have `noiseTexture` as `dots`. */
+export const NOISE = /* glsl */ `
+  uniform sampler2D dots;
+  float noise(vec2 p){ vec2 i = floor(p), f = fract(p); return texture2D(dots, (i + f * f * (3. - 2. * f) + .5) / 256.).r; }`;
 
 /** A soft round light, drawn additively over what it lights. */
 let glow: CanvasTexture | undefined;

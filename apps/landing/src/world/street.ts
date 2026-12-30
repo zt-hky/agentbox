@@ -1,6 +1,7 @@
 /** Everything on the street that is not a house: road, wires, lamps, trees, traffic, the gate, the city behind. */
 import {
   AdditiveBlending,
+  type Camera,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -9,19 +10,20 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
+  MeshLambertMaterial,
   PlaneGeometry,
   Points,
   PointsMaterial,
   type Scene,
-  ShaderMaterial,
+  type ShaderMaterial,
   ShadowMaterial,
+  type Texture,
   TubeGeometry,
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
-import { C, canvasTexture, dice, glowTexture, Kit, labelTexture } from "./kit";
+import { C, canvasTexture, dice, glowTexture, Kit, labelTexture, NOISE, noiseTexture } from "./kit";
 import { robot } from "./house";
 
 export const LANE_BACK = 4.6;
@@ -29,21 +31,23 @@ export const LANE_FRONT = 6.6;
 export const GATE_X = 33;
 const POLES = [-46, -30, -14.2, 1.1, 12.5, 24.2, 37.4];
 
+/** Things on this layer are left out of the wet road's mirror, where nobody would miss them. */
+export const UNMIRRORED = 1;
 /** Redraws part of the street for an hour: `night` runs from 0 to 1. */
 export type Relight<Rest extends unknown[] = []> = (night: number, ...rest: Rest) => void;
 export interface Gate {
   readonly boom: Group;
   /** The red lamp of a refusal. */
   readonly halo: MeshBasicMaterial;
-  /** Writes the destination on the road sign. */
-  name(text: string): void;
+  /** Writes the destination on the road sign, and returns the sign's texture. */
+  name(text: string): Texture;
 }
 
 const additive = (color: string, opacity: number) =>
   new MeshBasicMaterial({ map: glowTexture(), color, transparent: true, opacity, depthWrite: false, blending: AdditiveBlending, fog: false });
 
-/** Asphalt after rain: puddles mirror the houses, the rest only shimmers. */
-export function road(scene: Scene, mirror: number): Relight<[haze: Color]> {
+/** Asphalt after rain: puddles mirror the houses, the rest only shimmers. `seen` spares the mirror its work. */
+export function road(scene: Scene, camera: Camera, mirror: number): Relight<[haze: Color, seen: boolean]> {
   // Reaches towards the camera far enough for a tall window, which stands well back.
   const plane = new PlaneGeometry(190, 90);
   const uniforms = {
@@ -53,6 +57,7 @@ export function road(scene: Scene, mirror: number): Relight<[haze: Color]> {
     base: { value: new Color() },
     haze: { value: new Color() },
     wet: { value: 1 },
+    dots: { value: null },
   };
   const vertexShader = /* glsl */ `
     uniform mat4 textureMatrix; varying vec4 m; varying vec3 w; varying float depth;
@@ -60,14 +65,12 @@ export function road(scene: Scene, mirror: number): Relight<[haze: Color]> {
       vec4 e = viewMatrix * p; depth = -e.z; gl_Position = projectionMatrix * e; }`;
   const fragmentShader = /* glsl */ `
     uniform sampler2D tDiffuse; uniform vec3 base, haze; uniform float wet; varying vec4 m; varying vec3 w; varying float depth;
-    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-      return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+    ${NOISE}
     void main(){
-      float grain = n(w.xz * 26.) * .5 + n(w.xz * 9.) * .5;
-      float puddle = smoothstep(.46, .62, n(w.xz * vec2(.32, .75)) * .65 + n(w.xz * vec2(1.1, 2.) + 9.) * .35);
+      float grain = noise(w.xz * 26.) * .5 + noise(w.xz * 9.) * .5;
+      float puddle = smoothstep(.46, .62, noise(w.xz * vec2(.32, .75)) * .65 + noise(w.xz * vec2(1.1, 2.) + 9.) * .35);
       vec2 uv = m.xy / m.w;
-      vec2 wobble = (vec2(n(w.xz * 5.), n(w.xz * 5. + 31.)) - .5) * mix(.03, .004, puddle);
+      vec2 wobble = (vec2(noise(w.xz * 5.), noise(w.xz * 5. + 31.)) - .5) * mix(.03, .004, puddle);
       vec3 r = vec3(0.);
       float blur = mix(.02, .003, puddle);
       for (int i = -2; i <= 2; i++) r += texture2D(tDiffuse, uv + wobble + vec2(0., float(i) * blur)).rgb * .2;
@@ -89,16 +92,19 @@ export function road(scene: Scene, mirror: number): Relight<[haze: Color]> {
   shadow.receiveShadow = true;
   scene.add(surface, shadow);
   const live = (surface.material as ShaderMaterial).uniforms;
+  live.dots!.value = noiseTexture();
+  surface.getReflectionCamera(camera).layers.disable(UNMIRRORED);
   const day = new Color("#7C848C");
   const dark = new Color("#141C2E");
-  return (night: number, haze: Color) => {
+  return (night: number, haze: Color, seen: boolean) => {
+    surface.visible = shadow.visible = seen;
     live.base!.value.copy(day).lerp(dark, Math.sqrt(night));
     live.haze!.value.copy(haze);
     live.wet!.value = 0.42 + night * 0.58;
   };
 }
 
-export function furniture(scene: Scene, paint: MeshStandardMaterial): Relight<[open: number]> {
+export function furniture(scene: Scene, paint: MeshLambertMaterial): Relight<[open: number]> {
   const random = dice(23);
   const kit = new Kit();
   // Pavement with a kerb, laid in slabs.
@@ -144,6 +150,7 @@ export function furniture(scene: Scene, paint: MeshStandardMaterial): Relight<[o
     }
   }
   const wires = new Mesh(mergeGeometries(cables), new MeshBasicMaterial({ color: "#141d30", transparent: true }));
+  wires.layers.set(UNMIRRORED);
   scene.add(wires);
 
   // Paper lanterns strung from the houses to the poles.
@@ -181,6 +188,7 @@ export function furniture(scene: Scene, paint: MeshStandardMaterial): Relight<[o
     const p = new Mesh(new PlaneGeometry(9, 7), pool);
     p.rotation.x = -Math.PI / 2;
     p.position.set(l.x, 0.03, l.z + 0.4);
+    p.layers.set(UNMIRRORED);
     scene.add(p);
   }
   /** The wires step aside while a house stands open behind them. */
@@ -225,7 +233,7 @@ export function skyline(scene: Scene): Relight {
     g.translate(-86 + (i / 74) * 176 + random() * 3, h / 2, -15 - row * 13 - random() * 7);
     blocks.push(g);
   }
-  const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0xffffff, emissiveMap: map });
+  const paint = new MeshLambertMaterial({ vertexColors: true, emissive: 0xffffff, emissiveMap: map });
   scene.add(new Mesh(mergeGeometries(blocks), paint));
   return (night) => {
     paint.emissiveIntensity = night * 0.75;
@@ -235,7 +243,7 @@ export function skyline(scene: Scene): Relight {
 export class Bike {
   readonly group = new Group();
   private readonly beam = additive("#ffe6b0", 0);
-  constructor(paintwork: MeshStandardMaterial, body: string, rider: string, parcel = false) {
+  constructor(paintwork: MeshLambertMaterial, body: string, rider: string, parcel = false) {
     const kit = new Kit();
     for (const x of [-0.62, 0.62]) {
       kit.tube(x, 0.16, 0, 0.3, 0.12, "#20293A", { turn: [Math.PI / 2, 0, 0], sides: 18 });
@@ -261,7 +269,7 @@ export class Bike {
 }
 
 /** The checkpoint at the end of the street, and the sign that names where the courier wants to go. */
-export function gate(scene: Scene, paint: MeshStandardMaterial): Gate {
+export function gate(scene: Scene, paint: MeshLambertMaterial): Gate {
   const kit = new Kit();
   const x = GATE_X;
   kit.box(x, 0, 2.1, 1.9, 0.18, 1.9, C.concrete);
@@ -291,7 +299,8 @@ export function gate(scene: Scene, paint: MeshStandardMaterial): Gate {
   boom.position.set(x, 1.12, 3.35);
 
   const style = { w: 6.4, h: 1.5, ink: "#fff", bg: C.enamel, line: "#fff", size: 0.4 };
-  const board = new MeshBasicMaterial({ map: labelTexture("github.com", style) });
+  const written = new Map<string, Texture>();
+  const board = new MeshBasicMaterial();
   const sign = new Mesh(new PlaneGeometry(style.w, style.h), board);
   sign.position.set(s - 0.1, 4.1, 5.7);
   sign.rotation.y = -Math.PI / 2 + 0.42;
@@ -302,9 +311,10 @@ export function gate(scene: Scene, paint: MeshStandardMaterial): Gate {
   return {
     boom,
     halo: lamp,
-    name(text: string) {
-      board.map?.dispose();
-      board.map = labelTexture(text, style);
+    name(text) {
+      const map = written.get(text) ?? labelTexture(text, style);
+      written.set(text, map);
+      return (board.map = map);
     },
   };
 }
