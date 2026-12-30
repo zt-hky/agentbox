@@ -80,14 +80,18 @@ const trips = [
   <section class="inside" id="inside" aria-labelledby="inside-title">
     <Picture class="still" src={house} alt="" formats={["avif"]} widths={[900, 1600]} sizes="100vw" />
     <div class="step door" data-scene="door">
-      <h2 id="inside-title">Take the lift down through one workspace</h2>
+      <div class="card">
+        <h2 id="inside-title">Take the lift down through one workspace</h2>
+      </div>
     </div>
     <ol role="list">
       {
         floors.map((f) => (
           <li class="step" data-scene={f.scene}>
-            <h3>{f.title}</h3>
-            <p>{f.body}</p>
+            <div class="card">
+              <h3>{f.title}</h3>
+              <p>{f.body}</p>
+            </div>
           </li>
         ))
       }

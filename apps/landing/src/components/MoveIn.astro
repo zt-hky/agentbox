@@ -1,5 +1,10 @@
 ---
 import { Picture } from "astro:assets";
+import Shot from "./Shot.astro";
+import agentsPhone from "../assets/app/phone-pick-agents.png";
+import creatingPhone from "../assets/app/phone-creating.png";
+import toolsPhone from "../assets/app/phone-tools.png";
+import asleepPhone from "../assets/app/phone-asleep.png";
 import agents from "../assets/app/pick-agents.png";
 import creating from "../assets/app/creating.png";
 import tools from "../assets/app/tools.png";
@@ -8,9 +13,9 @@ import asleep from "../assets/app/dashboard-asleep.png";
 import phone from "../assets/app/dashboard-phone.png";
 
 const steps = [
-  { src: agents, title: "Pick your agents", body: "Languages, package managers and agents, each with the version you want.", alt: "The setup page with Claude Code, Codex, Oh My Pi and OpenCode picked" },
-  { src: creating, title: "Watch it being built", body: "The machine starts, then your tools go in one by one. It takes a few minutes.", alt: "A workspace being created: machine and workspace done, tools installing" },
-  { src: tools, title: "Change your mind later", body: "Add, pin or upgrade a tool at any time. The old version stays until the new one works.", alt: "The tools page with installed runtimes and an upgrade for Node.js" },
+  { src: agents, phone: agentsPhone, title: "Pick your agents", body: "Languages, package managers and agents, each with the version you want.", alt: "The setup page with Claude Code, Codex, Oh My Pi and OpenCode picked" },
+  { src: creating, phone: creatingPhone, title: "Watch it being built", body: "The machine starts, then your tools go in one by one. It takes a few minutes.", alt: "A workspace being created: machine and workspace done, tools installing" },
+  { src: tools, phone: toolsPhone, title: "Change your mind later", body: "Add, pin or upgrade a tool at any time. The old version stays until the new one works.", alt: "The tools page with installed runtimes and an upgrade for Node.js" },
 ];
 ---
 
@@ -21,8 +26,8 @@ const steps = [
   </div>
   <div class="movein-main" id="lamp" data-awake="true">
     <div class="frame">
-      <Picture class="on" src={awake} alt="The dashboard of a running workspace with CPU, memory and disk meters" formats={["avif", "webp"]} widths={[760, 1300, 1900, 2560]} sizes="(min-width: 60rem) 72rem, 160vw" />
-      <Picture class="off" src={asleep} alt="" formats={["avif", "webp"]} widths={[760, 1300, 1900, 2560]} sizes="(min-width: 60rem) 72rem, 160vw" />
+      <Shot class="on" src={awake} phone={phone} alt="The dashboard of a running workspace with CPU, memory and disk meters" sizes="(min-width: 60rem) 72rem, 160vw" />
+      <Shot class="off" src={asleep} phone={asleepPhone} alt="" sizes="(min-width: 60rem) 72rem, 160vw" />
     </div>
     <div class="movein-phone">
       <Picture src={phone} alt="The same dashboard on a phone" formats={["avif", "webp"]} widths={[300, 600, 900]} sizes="18rem" />
@@ -33,7 +38,7 @@ const steps = [
     {
       steps.map((s) => (
         <li>
-          <div class="frame"><Picture src={s.src} alt={s.alt} formats={["avif", "webp"]} widths={[640, 1000, 1500]} sizes="(min-width: 60rem) 34rem, 130vw" /></div>
+          <div class="frame"><Shot src={s.src} phone={s.phone} alt={s.alt} sizes="(min-width: 60rem) 34rem, 130vw" /></div>
           <h3>{s.title}</h3>
           <p>{s.body}</p>
         </li>
