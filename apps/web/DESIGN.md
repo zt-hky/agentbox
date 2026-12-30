@@ -1,6 +1,6 @@
 # AgentBox web design reference
 
-Concept: "Light in the box" (shared with the landing, see `apps/landing/PLAN.md` §2). A workspace is
+Concept: "Light in the box". A workspace is
 a dark glass box that lights up when awake and dims when asleep. In the app that becomes an instrument
 rack: a workspace is a module with a status light, a name plate and three level meters (CPU, memory,
 disk). Night is the setting (dark is the default theme; light and system stay selectable). Source of
