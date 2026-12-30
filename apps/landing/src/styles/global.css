@@ -16,7 +16,6 @@
     font-family: var(--font-text);
     color: var(--ink);
     background: var(--sky);
-    scroll-padding-top: 5rem;
     -webkit-text-size-adjust: 100%;
   }
   *,
