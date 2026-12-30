@@ -1,10 +1,4 @@
-@layer base, layout, art;
-
-@property --night {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
+@layer base, layout;
 
 @layer base {
   :root {
@@ -132,7 +126,7 @@
   }
   .btn-quiet {
     background: none;
-    color: var(--ink);
+    color: inherit;
     box-shadow: none;
     text-decoration: underline;
     padding-inline: 0.5rem;
@@ -178,6 +172,7 @@
     position: absolute;
     inset: 0 0 auto;
     z-index: 10;
+    color: #fff;
     display: flex;
     align-items: center;
     gap: 2rem;
@@ -206,149 +201,268 @@
     text-decoration: none;
   }
 
-  .hero {
-    display: flex;
-    flex-direction: column;
-    min-height: min(100svh, 72rem);
-    padding-top: clamp(6rem, 14vh, 9rem);
-    background: linear-gradient(var(--sky), #e3f2f4 78%);
-    overflow: clip;
-  }
-  .hero-copy {
-    display: grid;
-    justify-items: center;
-    gap: 1.4rem;
-    text-align: center;
-    padding-inline: var(--gutter);
+  .world {
     position: relative;
-    z-index: 1;
-    pointer-events: none;
-    & a {
-      pointer-events: auto;
+    background: #14264d;
+    color: #fff;
+    :focus-visible {
+      outline-color: #fff;
     }
-    & h1 {
-      max-width: 20ch;
-    }
-    & p {
-      max-width: 38rem;
-      font-size: clamp(1.05rem, 1.4vw, 1.2rem);
-    }
-    & .cta {
-      justify-content: center;
+    & h1,
+    & h2,
+    & h3,
+    & .step p,
+    & .hero-copy p,
+    & .walls-head p {
+      text-shadow: 0 1px 18px rgb(8 18 48 / 0.55);
     }
   }
-  .street {
-    position: relative;
-    /* The whole drawing, down to the road; phones crop to the houses in the middle. */
-    height: max(43.9vw, 25rem);
-    margin-top: auto;
-    & > svg {
+  .stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100lvh;
+    overflow: hidden;
+    & canvas,
+    & .poster img {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
-      overflow: visible;
+    }
+    & .poster img {
+      object-fit: cover;
+    }
+    & canvas {
+      opacity: 0;
+      transition: opacity 700ms;
+    }
+    /* Keeps the copy readable whatever stands behind it. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(80deg, rgb(8 18 48 / 0.76), rgb(8 18 48 / 0.55) 30%, transparent 58%);
     }
   }
-  .hero .street {
-    margin-top: min(-11vw, 0px);
+  .world.live .stage canvas {
+    opacity: 1;
+  }
+  .world > section {
+    position: relative;
+    padding-inline: var(--gutter);
+  }
+  .stage + section {
+    margin-top: -100vh;
+    margin-top: -100lvh;
+  }
+  .hero {
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+    padding-block: clamp(7rem, 17vh, 11rem) 1.75rem;
+  }
+  .hero-copy {
+    display: grid;
+    gap: 1.5rem;
+    justify-items: start;
+    max-width: 45rem;
+    & p {
+      max-width: 34rem;
+      font-size: clamp(1.08rem, 1.4vw, 1.25rem);
+    }
+  }
+  .hint {
+    align-self: start;
+    margin-top: auto;
+    padding: 0.5rem 1rem;
+    border-radius: 0.6rem;
+    background: rgb(10 20 50 / 0.8);
+    font-size: 0.98rem;
+    .flat & {
+      display: none;
+    }
+  }
+  /* The houses are clickable in the scene; these serve keyboards and screen readers. */
+  .doors {
+    position: absolute;
+    left: var(--gutter);
+    bottom: 4rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    &:not(:focus-within) {
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    & button {
+      min-height: 2.75rem;
+      padding: 0.3rem 0.9rem;
+      border: 0;
+      border-radius: 0.5rem;
+      background: var(--ink);
+      color: #fff;
+      font: inherit;
+      &[aria-pressed="true"] {
+        background: var(--ochre);
+        color: var(--ink);
+      }
+    }
+    .flat & {
+      display: none;
+    }
   }
   .plate {
     position: absolute;
     z-index: 2;
-    left: var(--x, 50%);
-    top: var(--y, 34%);
+    left: var(--x);
+    top: var(--y);
     translate: -50% -100%;
-    padding: 0.55rem 0.95rem;
-    background: var(--ink);
-    color: #fff;
-    border-radius: 0.5rem;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    padding: 0.6rem 1rem;
+    background: var(--enamel);
+    border-radius: 0.55rem;
+    box-shadow:
+      inset 0 0 0 2px var(--enamel),
+      inset 0 0 0 3.5px rgb(255 255 255 / 0.9),
+      0 8px 26px rgb(4 10 32 / 0.5);
     font-size: 0.95rem;
     line-height: 1.35;
     text-align: center;
-    width: max-content;
-    max-width: calc(100vw - 2rem);
     pointer-events: none;
+    visibility: hidden;
     & b {
       display: block;
     }
-    &:not(.pinned) {
-      max-width: 14rem;
-      background: none;
-      color: var(--ink);
-      translate: -50% -50%;
+    .world[data-at="hero"] &.pinned {
+      visibility: visible;
     }
   }
-
-  .inside {
-    background: #fff;
-    padding: clamp(5rem, 10vw, 9rem) var(--gutter);
-  }
-  .inside-head {
-    max-width: 78rem;
-    margin: 0 auto;
-    & h2 {
-      max-width: 15ch;
-    }
-  }
-  .inside-grid {
-    max-width: 78rem;
-    margin: 0 auto;
+  .step {
+    min-height: 105vh;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
-    gap: clamp(2rem, 7vw, 7rem);
+    align-content: center;
+    justify-items: start;
+    gap: 1rem;
+    & h2 {
+      max-width: 9ch;
+    }
+    & h3 {
+      font-family: var(--font-sign);
+      font-weight: 750;
+      font-size: clamp(2rem, 3.4vw, 3.1rem);
+      line-height: 1;
+      letter-spacing: -0.005em;
+      max-width: 13ch;
+    }
+    & p {
+      max-width: 27rem;
+      font-size: 1.125rem;
+    }
   }
-  .floors {
+  .step.door {
+    min-height: 130vh;
+  }
+  .inside ol {
     list-style: none;
     margin: 0;
-    padding: 0 0 16vh;
-    & li {
-      min-height: 62vh;
-      display: grid;
-      align-content: center;
-      gap: 0.9rem;
-      max-width: 34rem;
-      transition: opacity 300ms;
-    }
+    padding: 0;
   }
-  .live .floors li:not(.on) {
-    opacity: 0.38;
-  }
-  .tower {
-    position: sticky;
-    top: 5vh;
-    height: 90vh;
-    align-self: start;
-    & svg {
-      width: 100%;
-      height: 100%;
-    }
-  }
-
+  .night,
   .walls {
-    background: var(--ochre);
-    padding: clamp(5rem, 9vw, 8rem) var(--gutter);
-    & > * {
-      max-width: 78rem;
-      margin-inline: auto;
-    }
+    min-height: 150vh;
+    min-height: 150lvh;
+  }
+  /* Both pin their copy to one full window while the scene holds still. */
+  .pane {
+    position: sticky;
+    top: 0;
+    min-height: 100svh;
+    padding-block: clamp(5rem, 12vh, 7.5rem) 2rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2rem;
   }
   .walls-head {
     display: grid;
-    gap: 1.2rem;
+    gap: 1.1rem;
     & h2 {
-      max-width: 17ch;
+      max-width: 13ch;
     }
     & p {
-      max-width: 36rem;
-      font-size: 1.15rem;
+      max-width: 30rem;
+      font-size: 1.125rem;
     }
   }
-  .trip {
-    margin-top: 2.5rem;
-    & svg {
+  .hours {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+    gap: 0.6rem clamp(1.5rem, 4vw, 4rem);
+    align-items: center;
+    & > p {
+      grid-row: span 2;
+    }
+  }
+  .panel {
+    padding: clamp(1.1rem, 2vw, 1.75rem);
+    background: rgb(10 20 50 / 0.86);
+    border-radius: 1rem;
+    display: grid;
+    gap: 1rem;
+  }
+  .meter {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0;
+    & dt {
+      font-size: 0.95rem;
+      color: #c4d2ec;
+    }
+    & dd {
+      margin: 0;
+      font-size: clamp(1.5rem, 2.4vw, 2.1rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+  }
+  .clock {
+    display: grid;
+    font-size: 0.95rem;
+    color: #c4d2ec;
+    & input {
+      appearance: none;
       width: 100%;
-      overflow: hidden;
+      height: 2.75rem;
+      margin: 0;
+      background: linear-gradient(90deg, #ffd9a8, #8fcce8 14% 50%, #ffb27a 66%, #33477f 76%, #1b2858) center / 100% 8px no-repeat;
+      cursor: grab;
+      &::-webkit-slider-thumb {
+        appearance: none;
+        width: 2.2rem;
+        height: 2.2rem;
+        border-radius: 50%;
+        background: #fff6de;
+        box-shadow: 0 0 0 5px rgb(255 206 122 / 0.45);
+      }
+      &::-moz-range-thumb {
+        width: 2.2rem;
+        height: 2.2rem;
+        border: 0;
+        border-radius: 50%;
+        background: #fff6de;
+      }
+      &:active {
+        cursor: grabbing;
+      }
     }
   }
   .trip-to {
@@ -358,10 +472,10 @@
     & button {
       min-height: 2.75rem;
       padding: 0.4rem 1rem;
-      border: 2px solid var(--ink);
-      border-radius: 0.5rem;
-      background: none;
-      color: var(--ink);
+      border: 0;
+      border-radius: 0.55rem;
+      background: rgb(255 255 255 / 0.14);
+      color: #fff;
       font: inherit;
       font-weight: 600;
       cursor: pointer;
@@ -369,26 +483,90 @@
         transform 160ms var(--out),
         background 160ms;
       &:hover {
-        background: rgb(255 255 255 / 0.35);
+        background: rgb(255 255 255 / 0.26);
       }
       &:active {
         transform: scale(0.97);
       }
       &[aria-pressed="true"] {
-        background: var(--ink);
-        color: #fff;
+        background: var(--ochre);
+        color: var(--ink);
       }
     }
   }
   .trip-say {
-    margin-top: 1.1rem;
-    min-height: 3.4rem;
-    font-size: clamp(1.15rem, 1.9vw, 1.5rem);
+    min-height: 1.4em;
+    font-size: clamp(1.1rem, 1.7vw, 1.4rem);
     font-weight: 600;
     letter-spacing: -0.015em;
-    line-height: 1.35;
+    line-height: 1.4;
   }
+  .still {
+    display: none;
+  }
+  /* Without WebGL each section carries a photograph of the scene instead. */
+  .flat {
+    & .stage {
+      position: absolute;
+      inset: 0 0 auto;
+      & canvas,
+      & .plate {
+        display: none;
+      }
+    }
+    & .stage + section {
+      margin-top: 0;
+    }
+    & .still {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    & .inside {
+      padding-block: 45vh 6rem;
+      & .still {
+        height: 100vh;
+        mask: linear-gradient(#000 60%, transparent);
+      }
+      & .step {
+        min-height: 0;
+        position: relative;
+        padding-block: 1.75rem;
+      }
+    }
+    & .night,
+    & .walls {
+      min-height: 100vh;
+    }
+    & .night::before,
+    & .walls::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: linear-gradient(80deg, rgb(8 18 48 / 0.76), rgb(8 18 48 / 0.55) 30%, transparent 58%);
+    }
+    & .pane {
+      z-index: 1;
+    }
+    /* The slider only moves the scene. */
+    & .clock {
+      display: none;
+    }
+  }
+
   .facts {
+    background: var(--navy);
+    color: #fff;
+    padding: clamp(5rem, 9vw, 8rem) var(--gutter);
+    :focus-visible {
+      outline-color: #fff;
+    }
+  }
+  .facts-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
     gap: 2rem clamp(1.5rem, 4vw, 3.5rem);
@@ -396,101 +574,147 @@
     & .cmd {
       display: grid;
       gap: 0.15rem;
-      margin-bottom: 0.8rem;
-      padding: 0.95rem 1.1rem;
-      background: var(--ink);
-      border-radius: 0.5rem;
-      color: #fff;
-      font-size: 0.95rem;
+      margin-bottom: 0.9rem;
+      padding: 1.1rem 1.25rem;
+      background: #0a1330;
+      border-radius: 0.6rem;
+      font-size: 1rem;
       & code {
-        color: #b9c9e4;
+        color: #a9bce0;
         overflow-wrap: anywhere;
+      }
+      & output {
+        color: #ffd98a;
       }
     }
   }
   .honest {
-    margin-top: 2.5rem;
+    margin-top: 2.75rem;
+    max-width: 46rem;
   }
 
-  .night {
-    --night: 1;
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 2rem;
-    padding-top: clamp(4.5rem, 9vw, 7.5rem);
-    background: linear-gradient(
-      color-mix(in oklab, #9fd0e8, #0d1636 calc(var(--night) * 100%)),
-      color-mix(
-        in oklab,
-        color-mix(in oklab, #e3f2f4, #f2a878 calc(sin(var(--night) * 180deg) * 80%)),
-        #2a3a6e calc(var(--night) * 100%)
-      )
-    );
-    /* Ink on the day sky, white on the night sky; never a grey in between. */
-    color: color-mix(in oklab, #12233f, #fff clamp(0%, calc((var(--night) - 0.42) * 900%), 100%));
-    overflow: clip;
+  .movein {
+    background: var(--ochre);
+    padding: clamp(5rem, 9vw, 8rem) var(--gutter);
   }
-  .night-head {
-    margin-inline: var(--gutter);
+  .movein-head {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 1.25rem clamp(2rem, 6vw, 5rem);
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 1.25rem 4rem;
     align-items: end;
     & h2 {
-      max-width: 11ch;
-      grid-row: span 2;
-      align-self: start;
+      max-width: 10ch;
+    }
+    & p {
+      max-width: 32rem;
+      font-size: 1.15rem;
     }
   }
-  .meter {
-    display: grid;
-    grid-template-columns: repeat(4, auto);
-    justify-content: space-between;
-    gap: 1rem;
-    margin: 0;
-    & dt {
-      font-size: 0.875rem;
-    }
-    & dd {
-      margin: 0;
-      font-size: 1.6rem;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-  }
-  .clock {
-    grid-column: 1 / -1;
-    & input {
-      appearance: none;
+  .frame {
+    overflow: hidden;
+    border-radius: clamp(0.6rem, 1vw, 0.95rem);
+    background: #05070e;
+    box-shadow:
+      0 2px 6px rgb(70 38 0 / 0.3),
+      0 28px 60px -14px rgb(70 38 0 / 0.6);
+    & img {
       width: 100%;
-      height: 2.75rem;
-      margin: 0;
-      background: linear-gradient(currentColor, currentColor) center / 100% 3px no-repeat;
-      cursor: grab;
-      &::-webkit-slider-thumb {
-        appearance: none;
-        width: 2.4rem;
-        height: 2.4rem;
+      height: auto;
+    }
+  }
+  .movein-main {
+    position: relative;
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+    & .frame {
+      position: relative;
+      /* Ends after the first panel of the page. */
+      aspect-ratio: 1568 / 438;
+      margin-right: clamp(0px, 9vw, 8rem);
+    }
+    & .off {
+      position: absolute;
+      inset: 0 0 auto;
+      transition: opacity 260ms;
+    }
+    &[data-awake="true"] .off {
+      opacity: 0;
+    }
+  }
+  .movein-phone {
+    position: absolute;
+    right: 0;
+    bottom: -3.5rem;
+    width: clamp(8.5rem, 15vw, 13.5rem);
+    aspect-ratio: 725 / 1238;
+    overflow: hidden;
+    background: #0b1020;
+    border: clamp(5px, 0.6vw, 8px) solid #0b1020;
+    border-radius: clamp(1.4rem, 2.4vw, 2.2rem);
+    box-shadow: 0 24px 50px -8px rgb(60 32 0 / 0.65);
+    & img {
+      width: 100%;
+      height: auto;
+    }
+  }
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.4rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.15rem;
+    font-weight: 600;
+    cursor: pointer;
+    & i {
+      width: 3.6rem;
+      height: 2rem;
+      padding: 0.25rem;
+      border-radius: 1rem;
+      background: var(--ink);
+      &::after {
+        content: "";
+        display: block;
+        width: 1.5rem;
+        height: 1.5rem;
         border-radius: 50%;
-        background: color-mix(in oklab, #ffb52e, #fdf6df calc(var(--night) * 100%));
-        box-shadow: 0 0 0 5px color-mix(in oklab, #ffb52e 30%, transparent);
+        background: #8d97ad;
+        transition:
+          translate 220ms var(--out),
+          background 220ms;
       }
-      &::-moz-range-thumb {
-        width: 2.4rem;
-        height: 2.4rem;
-        border: 0;
-        border-radius: 50%;
-        background: color-mix(in oklab, #ffb52e, #fdf6df calc(var(--night) * 100%));
+    }
+    &[aria-checked="true"] i::after {
+      translate: 1.6rem 0;
+      background: #46e6c3;
+    }
+  }
+  .movein-steps {
+    list-style: none;
+    margin: clamp(4rem, 7vw, 6rem) 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.5rem clamp(1.25rem, 2.6vw, 2.5rem);
+    & .frame {
+      aspect-ratio: 1.32;
+      margin-bottom: 1.4rem;
+      & img {
+        width: 168%;
+        max-width: none;
+        margin-left: -34%;
       }
-      &:active {
-        cursor: grabbing;
-      }
-      &:focus-visible {
-        outline-color: currentColor;
-      }
+    }
+    & li:last-child .frame img {
+      width: 150%;
+      margin-left: -26%;
+    }
+    & h3 {
+      margin-bottom: 0.4rem;
     }
   }
 
@@ -597,22 +821,33 @@
     }
   }
   .lost {
+    position: relative;
     min-height: 100svh;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    justify-content: center;
-    gap: 3rem;
+    display: grid;
+    align-content: center;
     padding: 3rem var(--gutter);
-    & svg {
-      height: 60vh;
+    background: #14264d;
+    color: #fff;
+    & img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(80deg, rgb(8 18 48 / 0.8), rgb(8 18 48 / 0.6) 34%, transparent 64%);
     }
     & div {
+      position: relative;
+      z-index: 1;
       display: grid;
       gap: 1.25rem;
       justify-items: start;
-      padding-bottom: 3rem;
-      max-width: 34rem;
+      max-width: 32rem;
     }
   }
 
@@ -623,31 +858,28 @@
     .nav .btn {
       margin-left: auto;
     }
-    .inside-grid {
-      display: flex;
-      flex-direction: column-reverse;
-      gap: 0;
-    }
-    .tower {
-      top: 0;
-      align-self: stretch;
-      height: 46svh;
-      padding-block: 0.75rem;
-      background: #fff;
-      z-index: 1;
-    }
-    .floors li {
-      min-height: 52svh;
-    }
-    .floors {
-      padding-bottom: 0;
-    }
-    .night-head,
-    .questions {
-      grid-template-columns: minmax(0, 1fr);
-    }
+    .hours,
+    .movein-head,
+    .movein-steps,
+    .questions,
     .front {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .movein-main .frame {
+      aspect-ratio: 1.82;
+      margin-right: 0;
+      & img {
+        width: 196%;
+        max-width: none;
+        margin-left: -34%;
+      }
+    }
+    .movein-phone {
+      right: 0.5rem;
+      bottom: -1.5rem;
+    }
+    .movein-steps {
+      margin-top: 5rem;
     }
     .front-copy {
       padding-right: var(--gutter);
@@ -659,145 +891,40 @@
       margin-left: 0;
     }
   }
+  /* A tall window shows the scene above and the words below it. */
+  @media (orientation: portrait) {
+    .stage::after {
+      background: linear-gradient(rgb(8 18 48 / 0.55), transparent 48%, rgb(8 18 48 / 0.35) 58%, rgb(8 18 48 / 0.86) 78%);
+    }
+    .world:is([data-at="nights"], [data-at="walls"]) .stage::after {
+      background: linear-gradient(rgb(8 18 48 / 0.6), rgb(8 18 48 / 0.2) 50%, transparent 65%);
+    }
+    .world:is([data-at="hero"], .flat) .stage::after {
+      background: linear-gradient(rgb(8 18 48 / 0.72), rgb(8 18 48 / 0.5) 42%, transparent 68%);
+    }
+    .step {
+      align-content: end;
+      padding-bottom: 12vh;
+      min-height: 120vh;
+    }
+    .step.door {
+      align-content: end;
+    }
+  }
   @media (max-width: 34rem) {
     .meter {
       grid-template-columns: 1fr 1fr;
+      gap: 0.5rem 1rem;
     }
-    .hero .street {
-      margin-top: 2.5rem;
-    }
-    .plate {
-      top: var(--y, 12%);
+    .hero {
+      padding-top: 6.5rem;
     }
     .hero .btn-quiet {
+      padding-inline: 0;
       min-height: 2.75rem;
     }
-    /* Phones see the stretch around the gate; the courier rides in and out of view. */
-    .trip svg {
-      width: 100%;
-      height: 14rem;
-      margin-top: 1.5rem;
-    }
-  }
-}
-
-@layer art {
-  .p {
-    fill: color-mix(in oklab, var(--c), var(--navy) calc(var(--night) * 68%));
-  }
-  .wire {
-    fill: none;
-    stroke: var(--ink);
-    stroke-width: 1.8;
-  }
-  .sign {
-    font: 750 23px var(--font-sign);
-    letter-spacing: 0.02em;
-  }
-  .no {
-    font: 600 10px var(--font-text);
-    fill: #fff;
-  }
-  .tt {
-    font-family: var(--font-text);
-    font-weight: 600;
-  }
-  .lit,
-  .room {
-    fill: #ffdf8c;
-    transition: fill 500ms;
-  }
-  .room {
-    fill: #ffe9b0;
-  }
-  [data-awake="false"] .lit {
-    fill: color-mix(in oklab, #4d6a86, #0c1430 calc(var(--night) * 80%));
-  }
-  .shutter {
-    transition: transform 900ms cubic-bezier(0.5, 0, 0.15, 1);
-  }
-  [data-awake="true"] .shutter {
-    transform: translateY(-96px);
-  }
-  .instant * {
-    transition: none !important;
-  }
-  .hero .house {
-    cursor: pointer;
-    outline: none;
-    & .hit {
-      transition: fill 160ms;
-    }
-    &:hover .hit {
-      fill: rgb(255 255 255 / 0.14);
-    }
-    &:focus-visible .hit {
-      stroke: var(--enamel);
-      stroke-width: 6;
-    }
-  }
-  .storey .dim {
-    opacity: 0;
-    transition: opacity 350ms;
-  }
-  .live .storey:not(.on) .dim {
-    opacity: 0.45;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .code {
-      transform-box: fill-box;
-      transform-origin: 0 50%;
-      animation: type 4.8s calc(var(--i) * 0.55s) steps(9) infinite;
-    }
-    .arm {
-      transform-box: fill-box;
-      transform-origin: 0 50%;
-      animation: tap 420ms ease-in-out infinite alternate;
-    }
-    .eyes {
-      transform-box: fill-box;
-      transform-origin: 50% 50%;
-      animation: blink 5.2s calc(var(--n, 0) * -0.7s) infinite;
-    }
-    .needle {
-      animation: spin 6s linear infinite;
-    }
-    .paused *,
-    [data-awake="false"] .code,
-    [data-awake="false"] .arm {
-      animation-play-state: paused;
-    }
-  }
-  @keyframes type {
-    0% {
-      scale: 0 1;
-    }
-    30%,
-    88% {
-      scale: 1 1;
-    }
-    100% {
-      scale: 0 1;
-    }
-  }
-  @keyframes tap {
-    to {
-      rotate: 9deg;
-    }
-  }
-  @keyframes blink {
-    0%,
-    95%,
-    100% {
-      scale: 1 1;
-    }
-    97.5% {
-      scale: 1 0.1;
-    }
-  }
-  @keyframes spin {
-    to {
-      rotate: 360deg;
+    .step p {
+      font-size: 1.05rem;
     }
   }
 }

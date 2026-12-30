@@ -1,0 +1,30 @@
+---
+import { SANDBOX_DOC_URL } from "../lib/links";
+
+const facts = [
+  ["id -u", "1000", "Agents work as an ordinary user. Outside the container that user maps to a private one with no login."],
+  ["grep CapEff /proc/self/status", "0000000000000000", "Every kernel capability is dropped, and no process can gain new ones."],
+  ["touch /usr/bin/x", "Read-only file system", "The base system cannot be changed, so a bad install cannot break it."],
+];
+---
+
+<section class="facts" aria-labelledby="facts-title">
+  <h2 id="facts-title">Knock on the walls yourself</h2>
+  <div class="facts-grid">
+    {
+      facts.map(([cmd, out, why]) => (
+        <div>
+          <p class="cmd">
+            <code>{cmd}</code>
+            <output>{out}</output>
+          </p>
+          <p>{why}</p>
+        </div>
+      ))
+    }
+  </div>
+  <p class="honest">
+    CPU, memory, processes and disk are capped for each house too. What it is not is a virtual machine: all
+    houses share one Linux kernel, and we <a href={SANDBOX_DOC_URL}>write down what that risks</a>.
+  </p>
+</section>
