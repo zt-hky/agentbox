@@ -1,7 +1,8 @@
 ---
-import { Picture } from "astro:assets";
+import Shot from "./Shot.astro";
 import { KCODE_DOWNLOAD_URL, KCODE_URL } from "../lib/links";
 import kcode from "../assets/kcode.png";
+import kcodePhone from "../assets/kcode-phone.png";
 ---
 
 <section class="front" id="kcode" aria-labelledby="front-title">
@@ -17,5 +18,5 @@ import kcode from "../assets/kcode.png";
       <a class="btn btn-ghost" href={KCODE_URL}>See what it does</a>
     </div>
   </div>
-  <Picture class="front-shot" src={kcode} formats={["avif", "webp"]} widths={[640, 1100, 1600, 2200]} sizes="(min-width: 1000px) 64vw, 94vw" alt="K-code with a list of threads, an agent's steps and the diff it produced" />
+  <Shot class="front-shot" src={kcode} phone={kcodePhone} sizes="(min-width: 60rem) 64vw, 140vw" alt="K-code with an agent's steps and its answer" />
 </section>

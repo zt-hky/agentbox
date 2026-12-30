@@ -44,7 +44,8 @@ const additive = (color: string, opacity: number) =>
 
 /** Asphalt after rain: puddles mirror the houses, the rest only shimmers. */
 export function road(scene: Scene, mirror: number): Relight<[haze: Color]> {
-  const plane = new PlaneGeometry(190, 26);
+  // Reaches towards the camera far enough for a tall window, which stands well back.
+  const plane = new PlaneGeometry(190, 90);
   const uniforms = {
     color: { value: null },
     tDiffuse: { value: null },
@@ -81,10 +82,10 @@ export function road(scene: Scene, mirror: number): Relight<[haze: Color]> {
   const surface = new Reflector(plane, { textureWidth: innerWidth * mirror, textureHeight: innerHeight * mirror, multisample: 0, shader: { uniforms, vertexShader, fragmentShader } });
 
   surface.rotation.x = -Math.PI / 2;
-  surface.position.set(-10, 0, 15.2);
+  surface.position.set(-10, 0, 47.2);
   const shadow = new Mesh(plane, new ShadowMaterial({ opacity: 0.26 }));
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.set(-10, 0.012, 15.2);
+  shadow.position.set(-10, 0.012, 47.2);
   shadow.receiveShadow = true;
   scene.add(surface, shadow);
   const live = (surface.material as ShaderMaterial).uniforms;

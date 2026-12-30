@@ -48,12 +48,12 @@ const SCENES: Record<string, Scene> = {
   room3: room(3),
   nights: {
     wide: { look: [4.9, 7.4, 0], from: [0.1, 0.05, 1], fit: [42, 25.5], shift: [0, 0] },
-    tall: { look: [4.4, 6, 0], from: [0.2, 0.1, 1], fit: [15, 27], shift: [0, 0.04] },
+    tall: { look: [4.4, 6, 0], from: [0.2, 0.1, 1], fit: [15, 27], shift: [0, 0.12] },
     hour: 22.5,
   },
   walls: {
     wide: { look: [GATE_X + 1.6, 1.8, 4.2], from: [-0.6, 0.27, 0.9], fit: [23, 13.4], shift: [0.11, -0.02] },
-    tall: { look: [GATE_X + 2.4, 2.4, 4.4], from: [-0.5, 0.24, 0.9], fit: [13, 22], shift: [0, -0.02] },
+    tall: { look: [GATE_X + 5.2, 2.4, 4.4], from: [-0.5, 0.24, 0.9], fit: [13, 22], shift: [0, -0.02] },
     hour: 21,
   },
 };
@@ -85,12 +85,17 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
   const plate = document.getElementById("plate")!;
   const hour = document.getElementById("hour") as HTMLInputElement;
   let spans: { from: number; to: number }[] = [];
+  const tour = root.querySelector<HTMLElement>(".inside")!;
+  /** Where the tour of the house ends and the next heading comes into the window. */
+  let tourEnd = 0;
   let shown = "";
+  let carded = "";
   let running = false;
   let queued = 0;
 
   const measure = () => {
     world.resize();
+    tourEnd = tour.getBoundingClientRect().bottom + scrollY - innerHeight;
     spans = stops.map(({ el }) => {
       const box = el.getBoundingClientRect();
       const middle = box.top + scrollY + box.height / 2 - innerHeight / 2;
@@ -145,6 +150,11 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
     for (const h of world.houses) {
       const inside = h === world.open && world.want.open > 0;
       h.awake = here === "nights" ? DAY[h.spec.slug]!.some(([from, to]) => t >= from && t < to) : inside || chosen.get(h)!;
+    }
+    const card = y < tourEnd ? here : "";
+    if (card !== carded) {
+      carded = card;
+      for (const { el } of stops) el.classList.toggle("on", el.dataset.scene === card);
     }
     if (here !== shown) {
       shown = here;

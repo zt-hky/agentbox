@@ -16,7 +16,6 @@
     font-family: var(--font-text);
     color: var(--ink);
     background: var(--sky);
-    scroll-padding-top: 5rem;
     -webkit-text-size-adjust: 100%;
   }
   *,
@@ -191,6 +190,54 @@
       }
     }
   }
+  .menu {
+    display: none;
+    position: relative;
+    & summary {
+      display: grid;
+      place-items: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      margin-right: -0.6rem;
+      list-style: none;
+      cursor: pointer;
+      &::-webkit-details-marker {
+        display: none;
+      }
+    }
+    & i {
+      width: 1.5rem;
+      height: 0.75rem;
+      border: solid;
+      border-width: 2.5px 0;
+      transition: transform 160ms var(--out);
+    }
+    & summary:active i {
+      transform: scale(0.9);
+    }
+    & nav {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 0.6rem);
+      display: grid;
+      gap: 0;
+      min-width: 13rem;
+      padding: 0.5rem;
+      background: #fff;
+      color: var(--ink);
+      border-radius: 0.9rem;
+      box-shadow: 0 16px 44px rgb(4 10 32 / 0.5);
+      & a {
+        padding: 0.75rem 1rem;
+        font-size: 1.1rem;
+        font-weight: 600;
+        border-radius: 0.5rem;
+        &:active {
+          background: var(--sky);
+        }
+      }
+    }
+  }
   .brand {
     display: inline-flex;
     align-items: center;
@@ -347,7 +394,10 @@
     display: grid;
     align-content: center;
     justify-items: start;
-    gap: 1rem;
+    & .card {
+      display: grid;
+      gap: 1rem;
+    }
     & h2 {
       max-width: 9ch;
     }
@@ -738,7 +788,7 @@
       font-size: clamp(2.2rem, 4.2vw, 3.9rem);
     }
   }
-  .front-shot {
+  .front-shot img {
     width: 108%;
     max-width: none;
     height: auto;
@@ -852,11 +902,17 @@
   }
 
   @media (max-width: 60rem) {
-    .nav nav {
+    .nav {
+      gap: 0.75rem;
+    }
+    .nav > nav {
       display: none;
     }
     .nav .btn {
       margin-left: auto;
+    }
+    .menu {
+      display: block;
     }
     .hours,
     .movein-head,
@@ -884,7 +940,7 @@
     .front-copy {
       padding-right: var(--gutter);
     }
-    .front-shot {
+    .front-shot img {
       width: 150%;
     }
     .foot p {
@@ -894,7 +950,7 @@
   /* A tall window shows the scene above and the words below it. */
   @media (orientation: portrait) {
     .stage::after {
-      background: linear-gradient(rgb(8 18 48 / 0.55), transparent 48%, rgb(8 18 48 / 0.35) 58%, rgb(8 18 48 / 0.86) 78%);
+      background: linear-gradient(transparent 55%, rgb(8 18 48 / 0.6));
     }
     .world:is([data-at="nights"], [data-at="walls"]) .stage::after {
       background: linear-gradient(rgb(8 18 48 / 0.6), rgb(8 18 48 / 0.2) 50%, transparent 65%);
@@ -902,13 +958,135 @@
     .world:is([data-at="hero"], .flat) .stage::after {
       background: linear-gradient(rgb(8 18 48 / 0.72), rgb(8 18 48 / 0.5) 42%, transparent 68%);
     }
-    .step {
-      align-content: end;
-      padding-bottom: 12vh;
-      min-height: 120vh;
-    }
+    .step,
     .step.door {
       align-content: end;
+      min-height: 88vh;
+      padding-bottom: 1.25rem;
+    }
+    .step .card {
+      padding: 1.25rem 1.4rem 1.4rem;
+      gap: 0.6rem;
+      background: rgb(10 20 50 / 0.92);
+      border-radius: 1rem;
+    }
+    .step h2,
+    .step h3 {
+      max-width: none;
+    }
+    .step p {
+      max-width: 36rem;
+      text-shadow: none;
+    }
+    /* Lets the last card stay a while before the next heading comes in. */
+    .world:not(.flat) .inside {
+      padding-bottom: 40vh;
+    }
+    /* The house scrolls by above one card, which changes its words at each floor. */
+    .world.live .step .card {
+      position: fixed;
+      inset-inline: var(--gutter);
+      bottom: max(1.25rem, env(safe-area-inset-bottom));
+      pointer-events: none;
+      opacity: 0;
+      translate: 0 0.75rem;
+      transition:
+        opacity 160ms,
+        translate 160ms;
+    }
+    .world.live .step.on .card {
+      opacity: 1;
+      translate: none;
+      transition:
+        opacity 240ms 120ms,
+        translate 280ms 120ms var(--out);
+    }
+  }
+  @media (max-width: 44rem) {
+    .facts,
+    .movein,
+    .questions {
+      padding-block: 4rem;
+    }
+    .facts-grid {
+      margin-top: 2rem;
+      & .cmd {
+        margin-bottom: 0.7rem;
+        padding: 0.9rem 1.1rem;
+      }
+    }
+    .honest {
+      margin-top: 2rem;
+    }
+    .movein-head h2 {
+      max-width: none;
+    }
+    /* The phone layout of the dashboard, in a phone. */
+    .movein-main {
+      display: grid;
+      justify-items: center;
+      & .frame {
+        width: min(19rem, 84%);
+        /* Ends before the plan details. */
+        aspect-ratio: 725 / 1238;
+        border: 7px solid #0b1020;
+        border-radius: 2.2rem;
+        & img {
+          width: 100%;
+          margin-left: 0;
+        }
+      }
+    }
+    .movein-phone {
+      display: none;
+    }
+    .movein-steps {
+      display: flex;
+      gap: 1rem;
+      margin: 3rem calc(-1 * var(--gutter)) 0;
+      padding: 0 var(--gutter) 2.5rem;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--gutter);
+      scrollbar-width: none;
+      & li {
+        flex: 0 0 min(18rem, 80%);
+        scroll-snap-align: start;
+      }
+      & .frame {
+        aspect-ratio: 1 / 1.25;
+        margin-bottom: 1.1rem;
+        box-shadow: 0 14px 28px -10px rgb(70 38 0 / 0.55);
+        & img {
+          width: 100%;
+          margin-left: 0;
+        }
+      }
+      & li:last-child .frame img {
+        width: 100%;
+        margin-left: 0;
+      }
+    }
+    .front {
+      padding-block: 4rem 0;
+    }
+    .front-shot {
+      width: min(19rem, 84%);
+      aspect-ratio: 1 / 1.45;
+      margin-inline: auto;
+      translate: calc(var(--gutter) / -2) 0;
+      overflow: hidden;
+      border: solid #0b1020;
+      border-width: 7px 7px 0;
+      border-radius: 2.2rem 2.2rem 0 0;
+      & img {
+        width: 100%;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+    .foot nav a {
+      padding-block: 0.6rem;
     }
   }
   @media (max-width: 34rem) {
@@ -919,12 +1097,91 @@
     .hero {
       padding-top: 6.5rem;
     }
+    /* The same link stands in the bar at the top. */
     .hero .btn-quiet {
-      padding-inline: 0;
-      min-height: 2.75rem;
+      display: none;
     }
     .step p {
       font-size: 1.05rem;
+    }
+  }
+  /* Small phones, and phones on their side. */
+  @media (max-width: 23rem) {
+    .nav {
+      gap: 0.4rem;
+    }
+    .brand {
+      gap: 0.4rem;
+      font-size: 1.05rem;
+    }
+    .pane {
+      padding-block: 3.5rem 1rem;
+      gap: 1rem;
+    }
+    .panel {
+      gap: 0.75rem;
+    }
+    .trip-to button {
+      padding-inline: 0.7rem;
+      font-size: 0.92rem;
+    }
+    .trip-say {
+      font-size: 1rem;
+    }
+    .hint {
+      font-size: 0.9rem;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 30rem) {
+    h1 {
+      font-size: 2.5rem;
+    }
+    .world h2 {
+      font-size: 2.1rem;
+      max-width: 20ch;
+    }
+    .hero {
+      padding-block: 5rem 1rem;
+    }
+    .hero-copy {
+      gap: 0.9rem;
+      max-width: 60vw;
+      & p {
+        font-size: 1rem;
+      }
+    }
+    .hint {
+      display: none;
+    }
+    .step {
+      & h2 {
+        max-width: 9ch;
+      }
+      & h3 {
+        font-size: 1.7rem;
+      }
+      & p {
+        max-width: 44vw;
+        font-size: 1rem;
+      }
+      & .card {
+        gap: 0.6rem;
+      }
+    }
+    .pane {
+      padding-block: 1.5rem 1rem;
+      gap: 0.75rem;
+    }
+    .panel {
+      padding: 0.9rem 1.1rem;
+      gap: 0.6rem;
+    }
+    .walls-head {
+      gap: 0.5rem;
+      & p {
+        font-size: 1rem;
+        max-width: 44vw;
+      }
     }
   }
 }

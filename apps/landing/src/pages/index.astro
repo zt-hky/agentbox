@@ -7,6 +7,15 @@ import MoveIn from "../components/MoveIn.astro";
 import FrontRoom from "../components/FrontRoom.astro";
 import Questions from "../components/Questions.astro";
 import { KCODE_DOWNLOAD_URL, KCODE_URL, REPO_URL } from "../lib/links";
+
+const links = [
+  ["#inside", "Inside"],
+  ["#nights", "Nights"],
+  ["#walls", "Walls"],
+  ["#movein", "Dashboard"],
+  ["#questions", "Questions"],
+  [REPO_URL, "GitHub"],
+] as const;
 ---
 
 <Base
@@ -16,13 +25,15 @@ import { KCODE_DOWNLOAD_URL, KCODE_URL, REPO_URL } from "../lib/links";
   <header class="nav">
     <a class="brand" href="/" aria-label="AgentBox home"><Mark /><span>AgentBox</span></a>
     <nav aria-label="Page">
-      <a href="#inside">Inside</a>
-      <a href="#nights">Nights</a>
-      <a href="#walls">Walls</a>
-      <a href="#questions">Questions</a>
-      <a href={REPO_URL}>GitHub</a>
+      {links.map(([href, name]) => <a href={href}>{name}</a>)}
     </nav>
     <a class="btn btn-small" href={KCODE_DOWNLOAD_URL}>Get K-code</a>
+    <details class="menu">
+      <summary aria-label="Menu"><i></i></summary>
+      <nav aria-label="Page menu">
+        {links.map(([href, name]) => <a href={href}>{name}</a>)}
+      </nav>
+    </details>
   </header>
   <main id="main">
     <World />
@@ -41,3 +52,16 @@ import { KCODE_DOWNLOAD_URL, KCODE_URL, REPO_URL } from "../lib/links";
     <p>Drawn after the tube houses of Hà Nội and Sài Gòn. No cookies, no analytics.</p>
   </footer>
 </Base>
+
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>(".menu")!;
+  addEventListener("click", (e) => {
+    const target = e.target as HTMLElement;
+    if (!menu.contains(target) || target.closest("a")) menu.open = false;
+  });
+  menu.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    menu.open = false;
+    menu.querySelector("summary")!.focus();
+  });
+</script>
