@@ -1,0 +1,21 @@
+---
+import { Picture } from "astro:assets";
+import { KCODE_DOWNLOAD_URL, KCODE_URL } from "../lib/links";
+import kcode from "../assets/kcode.png";
+---
+
+<section class="front" id="kcode" aria-labelledby="front-title">
+  <div class="front-copy">
+    <h2 id="front-title">The app at the desk is yours to keep</h2>
+    <p>
+      Inside every house you work in K-code, an open-source app that runs Claude Code, Codex, Oh My Pi and
+      other agents side by side. You don't need a house to use it: install it on your own computer and it is
+      the same app.
+    </p>
+    <div class="cta">
+      <a class="btn btn-light" href={KCODE_DOWNLOAD_URL}>Get K-code</a>
+      <a class="btn btn-ghost" href={KCODE_URL}>See what it does</a>
+    </div>
+  </div>
+  <Picture class="front-shot" src={kcode} formats={["avif", "webp"]} widths={[640, 1100, 1600, 2200]} sizes="(min-width: 1000px) 64vw, 94vw" alt="K-code with a list of threads, an agent's steps and the diff it produced" />
+</section>

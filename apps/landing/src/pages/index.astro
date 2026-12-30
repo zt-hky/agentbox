@@ -1,0 +1,45 @@
+---
+import Base from "../layouts/Base.astro";
+import Mark from "../components/Mark.astro";
+import Hero from "../components/Hero.astro";
+import Inside from "../components/Inside.astro";
+import Walls from "../components/Walls.astro";
+import Night from "../components/Night.astro";
+import FrontRoom from "../components/FrontRoom.astro";
+import Questions from "../components/Questions.astro";
+import { KCODE_DOWNLOAD_URL, KCODE_URL, REPO_URL } from "../lib/links";
+---
+
+<Base
+  title="AgentBox: every coding agent gets its own address"
+  description="AgentBox is a private Linux workspace in the cloud for you and your coding agents. It opens in any browser, stays walled off from everything private, and sleeps when nobody is working."
+>
+  <header class="nav">
+    <a class="brand" href="/" aria-label="AgentBox home"><Mark /><span>AgentBox</span></a>
+    <nav aria-label="Page">
+      <a href="#inside">Inside</a>
+      <a href="#walls">Walls</a>
+      <a href="#nights">Nights</a>
+      <a href="#questions">Questions</a>
+      <a href={REPO_URL}>GitHub</a>
+    </nav>
+    <a class="btn btn-small" href={KCODE_DOWNLOAD_URL}>Get K-code</a>
+  </header>
+  <main id="main">
+    <Hero />
+    <Inside />
+    <Walls />
+    <Night />
+    <FrontRoom />
+    <Questions />
+  </main>
+  <footer class="foot">
+    <a class="brand" href="#main"><Mark /><span>AgentBox</span></a>
+    <nav aria-label="Footer">
+      <a href={KCODE_URL}>K-code</a>
+      <a href={`${KCODE_URL}docs/introduction/`}>K-code docs</a>
+      <a href={REPO_URL}>AgentBox on GitHub</a>
+    </nav>
+    <p>Drawn after the tube houses of Hà Nội and Sài Gòn. No cookies, no analytics.</p>
+  </footer>
+</Base>

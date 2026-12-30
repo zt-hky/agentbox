@@ -23,25 +23,11 @@ done
 # Directories (the agent normally creates /run/agentbox via RuntimeDirectory; precreating is harmless).
 install -d -m 0711 /run/agentbox
 install -d -o "$CP_USER" -g "$CP_USER" -m 0700 "$CP_HOME/pg" "$CP_HOME/build"
-install -d -o "$CP_USER" -g "$CP_USER" -m 0755 "$CP_HOME/kcode-site"
 install -d -o "$CP_USER" -g "$CP_USER" -m 0755 "$CP_HOME/caddy" "$CP_HOME/.config" "$CP_HOME/.config/containers" "$QUADLET_DIR"
 
 # cp.env: non-secret settings shared by web, worker and caddy.
 printf 'AGENTBOX_BASE_DOMAIN=%s\n' "$BASE_DOMAIN" > "$CP_HOME/cp.env"
 chown "$CP_USER:$CP_USER" "$CP_HOME/cp.env"; chmod 0644 "$CP_HOME/cp.env"
-
-# Marketing landing (apps/landing): build it first as your own user (`pnpm --filter @agentbox/landing build`;
-# sudo resets PATH, so this script does not build it), then the static dist/ is copied to $CP_HOME/landing
-# for Caddy (mounted read-only at /srv/landing).
-landing_dist=$repo/apps/landing/dist
-[ -f "$landing_dist/index.html" ] || { echo "missing $landing_dist: run 'pnpm --filter @agentbox/landing build' first" >&2; exit 1; }
-echo "== publishing landing to $CP_HOME/landing"
-rm -rf --one-file-system "$CP_HOME/landing.new"
-install -d -o "$CP_USER" -g "$CP_USER" -m 0755 "$CP_HOME/landing.new"
-cp -a "$landing_dist/." "$CP_HOME/landing.new/"
-chown -R "$CP_USER:$CP_USER" "$CP_HOME/landing.new"
-rm -rf --one-file-system "$CP_HOME/landing"
-mv "$CP_HOME/landing.new" "$CP_HOME/landing"
 
 # Stage the build context: /home/kyle is not readable by abx-cp, so copy the tree (no node_modules etc).
 src=$CP_HOME/build/src
