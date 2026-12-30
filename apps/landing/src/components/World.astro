@@ -1,0 +1,164 @@
+---
+import { getImage, Picture } from "astro:assets";
+import { KCODE_DOWNLOAD_URL } from "../lib/links";
+import { HOUSES } from "../world/house";
+import kcode from "../assets/kcode.png";
+import heroWide from "../assets/stills/hero.png";
+import heroTall from "../assets/stills/hero-tall.png";
+import house from "../assets/stills/house.png";
+import nights from "../assets/stills/nights.png";
+import walls from "../assets/stills/walls.png";
+
+const screen = await getImage({ src: kcode, width: 720, format: "webp" });
+const posterWide = await getImage({ src: heroWide, width: 1920, format: "avif", quality: 60 });
+const posterTall = await getImage({ src: heroTall, width: 900, format: "avif", quality: 60 });
+
+const floors = [
+  {
+    scene: "roof",
+    title: "On the roof, an address",
+    body: "Each tool in a workspace has a hostname of its own, such as maple-kcode for K-code and maple-code for VS Code. You sign in once and any browser will do. There is nothing to install on the laptop in front of you.",
+  },
+  {
+    scene: "room0",
+    title: "Up top, everything you keep",
+    body: "Your repositories, settings and logins live in /workspace, on a disk with a quota of its own. The house can close for the night or move to a newer base image. The boxes stay on the shelf.",
+  },
+  {
+    scene: "room1",
+    title: "Third floor, the tools you chose",
+    body: "Pick your agents, languages and package managers when you move in: Claude Code, Codex, Oh My Pi, OpenCode, Node, Python, Rust, Go, or anything else in the mise registry. Each one is versioned, and a failed upgrade leaves the old version in place.",
+  },
+  {
+    scene: "room2",
+    title: "Second floor, the desk",
+    body: "K-code runs your agents side by side and shows you what each one is doing. VS Code and a terminal are open next to it, on the same files.",
+  },
+  {
+    scene: "room3",
+    title: "Ground floor, a locked door",
+    body: "The whole house is a rootless container under a Linux user that belongs only to you. The base system is read-only and every kernel capability is dropped. A meter by the door counts the hours the lights are on.",
+  },
+];
+const trips = [
+  { to: "github.com", ok: true, say: "Through. The open internet is reachable, so agents can clone, install and push." },
+  { to: "192.168.1.10", ok: false, say: "Turned back. Home and office networks are off limits." },
+  { to: "100.64.0.7", ok: false, say: "Turned back. So are VPN and tailnet addresses." },
+  { to: "169.254.169.254", ok: false, say: "Turned back. This is where clouds keep machine credentials." },
+  { to: "the house next door", ok: false, say: "Turned back. Workspaces cannot reach one another." },
+];
+---
+
+<div class="world flat" id="world">
+  <div class="stage">
+    <picture class="poster">
+      <source media="(orientation: portrait)" srcset={posterTall.src} type="image/avif" />
+      <img src={posterWide.src} alt="" width="1920" height="1080" fetchpriority="high" />
+    </picture>
+    <canvas id="view" aria-hidden="true" data-screen={screen.src}></canvas>
+    <p class="plate" id="plate" aria-live="polite"></p>
+  </div>
+
+  <section class="hero" data-scene="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <h1 id="hero-title">Every coding agent gets its own address</h1>
+      <p>
+        AgentBox is a private Linux workspace in the cloud for you and your agents. It opens in any browser,
+        stays walled off from everything private, and sleeps when nobody is working.
+      </p>
+      <div class="cta">
+        <a class="btn" href="#inside">Look inside a house</a>
+        <a class="btn btn-quiet" href={KCODE_DOWNLOAD_URL}>Get K-code for your own machine</a>
+      </div>
+    </div>
+    <p class="hint">Press a house to wake it or put it to sleep.</p>
+    <div class="doors" id="doors" role="group" aria-label="Wake a workspace or put it to sleep">
+      {HOUSES.map((h) => <button type="button" value={h.slug} aria-pressed={h.awake ? "true" : "false"}>{h.sign}</button>)}
+    </div>
+  </section>
+
+  <section class="inside" id="inside" aria-labelledby="inside-title">
+    <Picture class="still" src={house} alt="" formats={["avif"]} widths={[900, 1600]} sizes="100vw" />
+    <div class="step door" data-scene="door">
+      <h2 id="inside-title">Take the lift down through one workspace</h2>
+    </div>
+    <ol role="list">
+      {
+        floors.map((f) => (
+          <li class="step" data-scene={f.scene}>
+            <h3>{f.title}</h3>
+            <p>{f.body}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+
+  <section class="night" id="nights" data-scene="nights" aria-labelledby="night-title">
+    <Picture class="still" src={nights} alt="" formats={["avif"]} widths={[900, 1600]} sizes="100vw" />
+    <div class="pane">
+      <h2 id="night-title">Lights out when the work is done</h2>
+      <div class="panel hours">
+        <p>
+          A quiet workspace closes by itself and its meter stops. Open the address again and it wakes with your
+          files where they were.
+        </p>
+        <dl class="meter">
+          <div><dt>Time</dt><dd id="m-time">22:30</dd></div>
+          <div><dt>Houses awake</dt><dd id="m-awake">2 of 10</dd></div>
+          <div><dt>Hours metered</dt><dd id="m-run">61</dd></div>
+          <div><dt>If all ten stayed on</dt><dd id="m-always">165</dd></div>
+        </dl>
+        <label class="clock">
+          <span>Drag through a day on this street</span>
+          <input id="hour" type="range" min="6" max="24" step="0.05" value="22.5" />
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <section class="walls" id="walls" data-scene="walls" aria-labelledby="walls-title">
+    <Picture class="still" src={walls} alt="" formats={["avif"]} widths={[900, 1600]} sizes="100vw" />
+    <div class="pane">
+      <div class="walls-head">
+        <h2 id="walls-title">Send a courier and see how far it gets</h2>
+        <p>The firewall stands outside the house, where nothing running inside can reach it.</p>
+      </div>
+      <div class="panel" id="trip">
+        <div class="trip-to" role="group" aria-label="Where should the courier go?">
+          {trips.map((t, i) => <button type="button" data-ok={t.ok} data-say={t.say} aria-pressed={i === 0 ? "true" : "false"}>{t.to}</button>)}
+        </div>
+        <p class="trip-say" id="trip-say" aria-live="polite">{trips[0]!.say}</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const root = document.getElementById("world")!;
+  const canvas = document.getElementById("view") as HTMLCanvasElement;
+
+  /** What the page does by itself while it shows still pictures. */
+  const say = document.getElementById("trip-say")!;
+  document.getElementById("trip")!.addEventListener("click", (e) => {
+    const button = (e.target as HTMLElement).closest("button");
+    if (!button || !root.classList.contains("flat")) return;
+    for (const b of document.querySelectorAll("#trip button")) b.setAttribute("aria-pressed", String(b === button));
+    say.textContent = button.dataset.say!;
+    say.dataset.ok = button.dataset.ok;
+  });
+
+  if (document.createElement("canvas").getContext("webgl2")) {
+    root.classList.remove("flat");
+    // The poster is the first thing painted; the scene replaces it once it can move.
+    const load = () =>
+      import("../world/stage")
+        .then(({ start }) => start(root, canvas))
+        .catch((error: unknown) => {
+          console.error(error);
+          root.classList.add("flat");
+        });
+    if (document.readyState === "complete") load();
+    else addEventListener("load", load, { once: true });
+  }
+</script>

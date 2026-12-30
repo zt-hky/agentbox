@@ -1,12 +1,12 @@
 ---
+import { Picture } from "astro:assets";
 import Base from "../layouts/Base.astro";
-import { HOUSES, house } from "../lib/street";
-const h = { ...HOUSES[2]!, x: 0, no: 404, sign: "404" };
+import night from "../assets/stills/walls.png";
 ---
 
 <Base title="No house at this number · AgentBox" description="This page does not exist.">
   <main id="main" class="lost">
-    <svg viewBox="-20 -450 230 470" aria-hidden="true" set:html={house(h, "lost", false)} />
+    <Picture src={night} alt="" formats={["avif"]} widths={[900, 1600]} sizes="100vw" />
     <div>
       <h1>No house at this number</h1>
       <p>The address may have changed, or nobody ever lived here.</p>
