@@ -4,6 +4,7 @@ import { TextureLoader, SRGBColorSpace } from "three";
 import { loadFonts } from "./kit";
 import type { House } from "./house";
 import { levelY } from "./inside";
+import { hoursTo } from "./sky";
 import { GATE_X } from "./street";
 import { type Shot, World } from "./world";
 
@@ -72,6 +73,10 @@ const DAY: Record<string, readonly (readonly [number, number])[]> = {
   aspen: [[9.5, 12], [13, 19.5]],
 };
 
+/** The part of the day that passes by itself: from the first light until most houses sleep. */
+const MORNING = 6;
+const EVENING = 22.5;
+
 const smooth = (f: number) => f * f * (3 - 2 * f);
 const blend = (a: readonly number[], b: readonly number[], f: number) => a.map((v, i) => v + (b[i]! - v) * f);
 
@@ -80,6 +85,8 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
   const [screen] = await Promise.all([new TextureLoader().loadAsync(canvas.dataset.screen!), loadFonts()]);
   screen.colorSpace = SRGBColorSpace;
   const world = new World(canvas, screen, calm);
+  /** Phones rest between the reader's moves, to stay cool. */
+  const thrifty = matchMedia("(hover: none)").matches;
   const stops = [...root.querySelectorAll<HTMLElement>("[data-scene]")].map((el) => ({ el, scene: SCENES[el.dataset.scene!]! }));
   const chosen = new Map(world.houses.map((h) => [h, h.awake]));
   const plate = document.getElementById("plate")!;
@@ -92,6 +99,11 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
   let carded = "";
   let running = false;
   let queued = 0;
+  /** The scroll position the camera is at. It glides after the page's, which moves in uneven steps. */
+  let glide = scrollY;
+  let drawn = 0;
+  let busyUntil = 0;
+  let skipped = false;
 
   const measure = () => {
     world.resize();
@@ -112,18 +124,22 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
       for (const [a, b] of day) run += Math.max(0, Math.min(t, b) - a);
       if (day.some(([a, b]) => t >= a && t < b)) awake++;
     }
-    const clock = `${String(Math.floor(t) % 24).padStart(2, "0")}:${String(Math.floor((t % 1) * 60)).padStart(2, "0")}`;
-    const say = (id: string, text: string) => (document.getElementById(id)!.textContent = text);
+    const minutes = Math.floor(t * 12 + 1e-6) * 5;
+    const clock = `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+    const say = (id: string, text: string) => {
+      const el = document.getElementById(id)!;
+      if (el.textContent !== text) el.textContent = text;
+    };
     say("m-time", clock);
     say("m-awake", `${awake} of 10`);
     say("m-run", String(Math.round(run)));
-    say("m-always", String(Math.round((t - 6) * 10)));
+    say("m-always", String(Math.round((t - MORNING) * 10)));
     hour.setAttribute("aria-valuetext", `${clock}, ${awake} of 10 houses awake`);
   };
 
   /** Places the camera for the current scroll position. */
   const direct = () => {
-    const y = scrollY;
+    const y = glide;
     let i = spans.findIndex((s) => y < s.from) - 1;
     if (i === -2) i = spans.length - 1;
     i = Math.max(0, i);
@@ -132,7 +148,7 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
     let f = i === j || gap <= 0 ? 0 : smooth(Math.min(1, Math.max(0, (y - spans[i]!.to) / gap)));
     if (calm) f = Math.round(f);
     const [a, b] = [stops[i]!.scene, stops[j]!.scene];
-    const side = canvas.clientWidth / canvas.clientHeight > 1 ? "wide" : "tall";
+    const side = world.wide ? "wide" : "tall";
     const [p, q] = [a[side], b[side]];
     world.look.fromArray(blend(p.look, q.look, f));
     world.from.fromArray(blend(p.from, q.from, f)).normalize();
@@ -142,8 +158,9 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
     world.want.level = (a.level ?? 3) + ((b.level ?? 3) - (a.level ?? 3)) * f;
     const here = stops[f < 0.5 ? i : j]!.el.dataset.scene!;
     const hourOf = (name: string, scene: Scene) => (name === "nights" ? Number(hour.value) : scene.hour);
-    const [ha, hb] = [hourOf(stops[i]!.el.dataset.scene!, a), hourOf(stops[j]!.el.dataset.scene!, b)];
-    world.want.hour = ha + (hb - ha) * f;
+    const names = [stops[i]!.el.dataset.scene!, stops[j]!.el.dataset.scene!] as const;
+    const [ha, hb] = [hourOf(names[0], a), hourOf(names[1], b)];
+    world.want.hour = ha + hoursTo(ha, hb) * f;
     // Up close, a passing bike would fill the window.
     world.want.traffic = here !== "walls" && !here.startsWith("room");
     const t = Number(hour.value);
@@ -151,7 +168,7 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
       const inside = h === world.open && world.want.open > 0;
       h.awake = here === "nights" ? DAY[h.spec.slug]!.some(([from, to]) => t >= from && t < to) : inside || chosen.get(h)!;
     }
-    const card = y < tourEnd ? here : "";
+    const card = scrollY < tourEnd ? here : "";
     if (card !== carded) {
       carded = card;
       for (const { el } of stops) el.classList.toggle("on", el.dataset.scene === card);
@@ -160,18 +177,35 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
       shown = here;
       root.dataset.at = here;
       if (here === "walls") firstTrip();
-      if (here === "nights") evening();
+      if (here === "nights") day?.play();
+      else day?.pause();
+    }
+    // Out of sight, the day goes back to its morning.
+    if (day && day.progress() > 0 && !names.includes("nights")) {
+      day.pause(0);
+      showDay();
     }
   };
 
-  const draw = () => {
+  const draw = (now: number) => {
     queued = 0;
+    const rest = thrifty && now > busyUntil;
+    skipped = rest && !skipped;
+    if (skipped) {
+      queued = requestAnimationFrame(draw);
+      return;
+    }
+    const behind = scrollY - glide;
+    glide = calm || Math.abs(behind) < 0.5 ? scrollY : glide + behind * (1 - Math.exp(-Math.min(now - drawn, 50) / 80));
+    drawn = now;
     direct();
-    if (!world.frame()) return retire();
+    if (!world.frame(now, !rest)) return retire();
     if (pinned) pin(pinned);
-    if (running && !calm) queued = requestAnimationFrame(draw);
+    // Placing the camera may have asked for the next frame already.
+    if (running && !calm) queued ||= requestAnimationFrame(draw);
   };
   const refresh = () => {
+    busyUntil = performance.now() + 1500;
     if (running) queued ||= requestAnimationFrame(draw);
   };
   /** Too slow a machine gets the still pictures the page has for browsers without WebGL. */
@@ -180,29 +214,26 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
     watcher.disconnect();
     root.classList.add("flat");
     root.classList.remove("live");
+    day?.kill();
+    showHour(EVENING);
     world.dispose();
   };
 
-  // The hour slider. The evening falls once by itself, unless someone takes the slider first.
-  let touched = calm;
-  let falling: gsap.core.Tween | undefined;
-  const evening = () => {
-    if (touched) return;
-    touched = true;
-    const clock = { t: 18.5 };
-    falling = gsap.to(clock, {
-      t: 22.5,
-      duration: 4.5,
-      ease: "power1.inOut",
-      onUpdate: () => {
-        hour.value = String(clock.t);
-        showHour(clock.t);
-      },
-    });
+  // The hour slider. A whole day passes by itself whenever the street comes up, until someone takes the slider.
+  const clock = { t: MORNING };
+  const showDay = () => {
+    hour.value = String(clock.t);
+    showHour(clock.t);
+    refresh();
   };
+  let day: gsap.core.Tween | undefined;
+  if (!calm) {
+    day = gsap.to(clock, { t: EVENING, duration: 10, ease: "sine.inOut", paused: true, onUpdate: showDay });
+    hour.value = String(MORNING);
+  }
   hour.addEventListener("input", () => {
-    touched = true;
-    falling?.kill();
+    day?.kill();
+    day = undefined;
     showHour(Number(hour.value));
     refresh();
   });
@@ -213,7 +244,7 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
   const pin = (house: House) => {
     const { x, y } = world.signOf(house);
     const half = plate.offsetWidth / 2 + 12;
-    plate.style.setProperty("--x", `${Math.min(Math.max(x, half), canvas.clientWidth - half)}px`);
+    plate.style.setProperty("--x", `${Math.min(Math.max(x, half), innerWidth - half)}px`);
     plate.style.setProperty("--y", `${y - 16}px`);
   };
   const doors = [...document.querySelectorAll<HTMLButtonElement>("#doors button")];
@@ -272,7 +303,7 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
     }
     say.dataset.ok = "";
     say.textContent = "On the way…";
-    ride = gsap.timeline().to(courier.position, { x: GATE_X - 2, duration: 1.3, ease: "power2.inOut" });
+    ride = gsap.timeline({ onUpdate: refresh }).to(courier.position, { x: GATE_X - 2, duration: 1.3, ease: "power2.inOut" });
     if (ok)
       ride
         .to(boom.rotation, { x: -1.35, duration: 0.5, ease: "back.out(1.4)" })
@@ -293,6 +324,7 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
   for (const b of trips) b.addEventListener("click", () => send(b));
 
   const watcher = new IntersectionObserver(([entry]) => {
+    if (!running) glide = scrollY;
     running = entry!.isIntersecting;
     refresh();
   });
@@ -303,8 +335,8 @@ export async function start(root: HTMLElement, canvas: HTMLCanvasElement) {
   addEventListener("scroll", refresh, { passive: true });
   measure();
   direct();
-  await world.ready();
-  world.frame();
+  await world.ready(trips.map((b) => b.textContent!.trim()));
+  world.frame(performance.now(), false);
   watcher.observe(root);
   root.classList.add("live");
 }

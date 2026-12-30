@@ -11,6 +11,7 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
+import { NOISE, noiseTexture } from "./kit";
 
 interface Hour {
   readonly t: number;
@@ -36,6 +37,9 @@ const HOURS: readonly Hour[] = [
   { t: 21,   top: "#060F2B", mid: "#10264F", low: "#2D4F7F", sun: "#9DB8FF", power: 0.62, air: "#4C6DA8", ground: "#2F3550", fill: 1.2, night: 1 },
   { t: 24,   top: "#040A1F", mid: "#0B1C3E", low: "#1E3862", sun: "#93B0FF", power: 0.55, air: "#4263A0", ground: "#272D47", fill: 1.05, night: 1 },
 ];
+const [DAWN, MIDNIGHT] = [HOURS[0]!, HOURS.at(-1)!];
+/** Hours from `a` to `b` the short way round the clock, so a night can end in the next morning. */
+export const hoursTo = (a: number, b: number) => ((b - a + 36) % 24) - 12;
 
 const a = new Color();
 const b = new Color();
@@ -60,15 +64,14 @@ export class Sky {
         low: { value: this.low },
         night: { value: 0 },
         time: { value: 0 },
+        dots: { value: noiseTexture() },
         glow: { value: new Vector3(-0.83, 0.02, -0.55).normalize() },
       },
       vertexShader: "varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
       fragmentShader: /* glsl */ `
         varying vec3 v; uniform vec3 top, mid, low, glow; uniform float night, time;
+        ${NOISE}
         float hash(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-        float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-          return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y); }
         float fbm(vec2 p){ return .55 * noise(p) + .3 * noise(p * 2.1 + 7.) + .15 * noise(p * 4.3 + 3.); }
         void main(){
           vec3 d = normalize(v);
@@ -89,7 +92,8 @@ export class Sky {
         }`,
     });
     const dome = new Mesh(new SphereGeometry(220, 32, 20), this.dome);
-    dome.renderOrder = -1;
+    // Last of the solid things: the houses hide most of it, and hidden pixels cost nothing.
+    dome.renderOrder = 1;
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(shadowSize, shadowSize);
     this.sun.shadow.normalBias = 0.05;
@@ -104,14 +108,14 @@ export class Sky {
     this.dome.uniforms.time!.value = seconds;
   }
 
-  /** Returns true when the light changed. */
+  /** `hour` runs from 6 to 30: after midnight comes the next morning. */
   set(hour: number) {
-    if (Math.abs(hour - this.hour) < 0.004) return false;
+    if (Math.abs(hour - this.hour) < 0.004) return;
     this.hour = hour;
-    const t = Math.min(24, Math.max(6, hour));
-    const i = Math.max(1, HOURS.findIndex((h) => h.t >= t));
-    const [p, n] = [HOURS[i - 1]!, HOURS[i]!];
-    const f = (t - p.t) / (n.t - p.t);
+    const late = hour > 24;
+    const i = late ? 0 : Math.max(1, HOURS.findIndex((h) => h.t >= hour));
+    const [p, n] = late ? [MIDNIGHT, DAWN] : [HOURS[i - 1]!, HOURS[i]!];
+    const f = late ? (hour - 24) / 6 : (hour - p.t) / (n.t - p.t);
     const mix = (from: string, to: string, into: Color) => into.copy(a.set(from)).lerp(b.set(to), f);
     const u = this.dome.uniforms;
     mix(p.top, n.top, u.top!.value);
@@ -126,8 +130,7 @@ export class Sky {
     this.fill.intensity = p.fill + (n.fill - p.fill) * f;
     this.fog.color.copy(this.low).lerp(u.mid!.value, 0.45);
     // Morning sun from the right, evening from the left; the moon stands still.
-    const day = Math.min(1, (t - 6) / 12.5);
+    const day = late ? (30 - hour) / 6 : Math.min(1, (hour - 6) / 12.5);
     this.sun.position.set(34 - day * 62, 16 + Math.sin(day * Math.PI) * 22, 34);
-    return true;
   }
 }

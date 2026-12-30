@@ -289,12 +289,20 @@
       content: "";
       position: absolute;
       inset: 0;
+      z-index: 1;
       pointer-events: none;
       background: linear-gradient(80deg, rgb(8 18 48 / 0.76), rgb(8 18 48 / 0.55) 30%, transparent 58%);
     }
   }
-  .world.live .stage canvas {
-    opacity: 1;
+  .world.live .stage {
+    & canvas {
+      opacity: 1;
+    }
+    /* Nobody sees the poster behind the scene, but the browser would still carry it along. */
+    & .poster {
+      visibility: hidden;
+      transition: visibility 0s 700ms;
+    }
   }
   .world > section {
     position: relative;
@@ -949,14 +957,38 @@
   }
   /* A tall window shows the scene above and the words below it. */
   @media (orientation: portrait) {
+    /* One shade for words at the top, one for words at the bottom; they fade into each other. */
+    .stage::before,
+    .stage::after {
+      transition:
+        opacity 500ms,
+        transform 500ms;
+      /* Painting a whole window anew at each scene would be felt as a jolt. */
+      will-change: opacity, transform;
+    }
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: linear-gradient(rgb(8 18 48 / 0.72), rgb(8 18 48 / 0.5) 42%, transparent 68%);
+      transform-origin: top;
+      opacity: 0;
+    }
     .stage::after {
       background: linear-gradient(transparent 55%, rgb(8 18 48 / 0.6));
     }
-    .world:is([data-at="nights"], [data-at="walls"]) .stage::after {
-      background: linear-gradient(rgb(8 18 48 / 0.6), rgb(8 18 48 / 0.2) 50%, transparent 65%);
+    /* Only behind the heading, so the houses keep their colours by day. */
+    .world:is([data-at="nights"], [data-at="walls"]) .stage::before {
+      opacity: 0.8;
+      transform: scaleY(0.62);
     }
-    .world:is([data-at="hero"], .flat) .stage::after {
-      background: linear-gradient(rgb(8 18 48 / 0.72), rgb(8 18 48 / 0.5) 42%, transparent 68%);
+    .world:is([data-at="hero"], .flat, :not([data-at])) .stage::before {
+      opacity: 1;
+    }
+    .world:is([data-at="hero"], [data-at="nights"], [data-at="walls"], .flat, :not([data-at])) .stage::after {
+      opacity: 0;
     }
     .step,
     .step.door {

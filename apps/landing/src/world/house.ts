@@ -8,7 +8,7 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
+  MeshLambertMaterial,
   PlaneGeometry,
   Vector3,
 } from "three";
@@ -248,7 +248,7 @@ export class House {
   /** 0 asleep, 1 awake; eased towards `awake`. */
   light: number;
   awake: boolean;
-  private readonly panes: MeshStandardMaterial;
+  private readonly panes: MeshLambertMaterial;
   private readonly shop: MeshBasicMaterial;
   private readonly signs: MeshBasicMaterial;
   private readonly shutter: Mesh;
@@ -257,7 +257,7 @@ export class House {
   constructor(
     readonly spec: HouseSpec,
     readonly x: number,
-    paint: MeshStandardMaterial,
+    paint: MeshLambertMaterial,
     { hollow = false } = {},
   ) {
     const { w, floors, wall, trim } = spec;
@@ -319,7 +319,7 @@ export class House {
     for (const m of [bodyMesh, faceMesh]) m.castShadow = m.receiveShadow = true;
 
     rooms ??= roomsTexture();
-    this.panes = new MeshStandardMaterial({ map: rooms, emissiveMap: rooms, emissive: 0xffffff, roughness: 0.25 });
+    this.panes = new MeshLambertMaterial({ map: rooms, emissiveMap: rooms, emissive: 0xffffff });
     const paneMesh = new Mesh(panes.build(), this.panes);
 
     const signMap = labelTexture(spec.sign, { w: w - 0.34, h: 0.56, ink: spec.signInk, bg: spec.signBg, sign: true, size: 0.72 });
@@ -346,7 +346,7 @@ export class House {
     shutterMap ??= shutterTexture();
     const cover = new PlaneGeometry(w - 0.68, 2.42);
     cover.translate(0, -1.21, 0);
-    this.shutter = new Mesh(cover, new MeshStandardMaterial({ map: shutterMap, roughness: 0.6 }));
+    this.shutter = new Mesh(cover, new MeshLambertMaterial({ map: shutterMap }));
     this.shutter.position.set(0, 2.42, -0.16);
 
     // Light that falls out of the open shop, on the pavement and in the air before it.
