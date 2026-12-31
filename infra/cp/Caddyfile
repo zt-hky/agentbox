@@ -9,7 +9,7 @@
 	}
 }
 
-# The apex (apps/landing) and kcode.* are Cloudflare Workers, deployed by the Sites workflow of the
+# The apex and kcode.* (source: zt-hky/landing-pages) are Cloudflare Workers, deployed by the Sites workflow of the
 # zt-hky/cloudflare repo. Their zone routes win over the tunnel, so they never reach this gateway.
 
 http://app.{$AGENTBOX_BASE_DOMAIN}:8480 {
